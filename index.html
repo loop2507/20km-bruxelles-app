@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="20km BXL">
+<meta name="theme-color" content="#08090d">
+<title>20km de Bruxelles — Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#08090d;--card:#0e0f15;--border:#161822;--text:#e8eaed;--muted:#475569;--dim:#334155;--accent:#4ade80;--blue:#38bdf8;--orange:#fb923c;--purple:#c084fc;--red:#f87171;--yellow:#facc15;--cyan:#22d3ee;--gold:#fbbf24}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;min-height:100vh;min-height:100dvh;padding-bottom:40px;overflow-x:hidden}
+input,textarea{font-family:inherit;-webkit-appearance:none}
+@keyframes cp{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+.acp{animation:cp .3s cubic-bezier(.34,1.56,.64,1)}
+.mono{font-family:'JetBrains Mono',monospace}
+.hdr{padding:max(env(safe-area-inset-top),16px) 20px 0;position:sticky;top:0;z-index:100;background:linear-gradient(to bottom,var(--bg) 88%,transparent)}
+.tabs{display:flex;margin:6px 20px 10px;background:var(--card);border-radius:10px;border:1px solid var(--border);overflow:hidden}
+.tabs button{flex:1;padding:9px 0;font-size:12px;font-weight:500;color:var(--dim);background:transparent;border:none;cursor:pointer;font-family:'Outfit';transition:all .2s}
+.tabs button.on{font-weight:700;color:var(--accent);background:rgba(74,222,128,.06)}
+.wk{margin-bottom:6px;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:all .2s}
+.wk.exp{background:#0c0d14}
+.wk-h{padding:11px 12px;cursor:pointer;display:flex;align-items:center;gap:9px;user-select:none}
+.wk-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.wk-bar{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.wk-fill{height:100%;border-radius:2px;transition:width .3s}
+.sess{display:flex;align-items:flex-start;gap:9px;padding:9px 7px;border-radius:10px;margin-bottom:1px;transition:all .2s;user-select:none}
+.ck{width:24px;height:24px;border-radius:6px;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer;border:2px solid var(--border);transition:all .15s}
+.ef{cursor:pointer;border-bottom:1px dashed rgba(255,255,255,.07);padding-bottom:1px;display:inline;line-height:1.4;min-width:16px}
+.ef-input{width:100%;background:var(--border);border:1px solid rgba(74,222,128,.25);border-radius:6px;color:var(--text);padding:4px 8px;outline:none}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:13px 12px}
+.chart-bar{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.chart-fill{height:16px;border-radius:4px;transition:width .5s}
+.cat-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.cat-bar{flex:1;height:8px;background:#111318;border-radius:4px;overflow:hidden}
+.cat-fill{height:100%;border-radius:4px;transition:width .4s}
+.tips{margin-top:10px;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:12px;font-size:11px;color:var(--dim);line-height:1.5}
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+const WEEK_DATES=["6 – 12 avril","13 – 19 avril","20 – 26 avril","27 avr. – 3 mai","4 – 10 mai","11 – 17 mai","18 – 24 mai","25 – 31 mai"];
+const DD=[["06/04","07/04","08/04","09/04","10/04","11/04","12/04"],["13/04","14/04","15/04","16/04","17/04","18/04","19/04"],["20/04","21/04","22/04","23/04","24/04","25/04","26/04"],["27/04","28/04","29/04","30/04","01/05","02/05","03/05"],["04/05","05/05","06/05","07/05","08/05","09/05","10/05"],["11/05","12/05","13/05","14/05","15/05","16/05","17/05"],["18/05","19/05","20/05","21/05","22/05","23/05","24/05"],["25/05","26/05","27/05","28/05","29/05","30/05","31/05"]];
+
+const TC={quality:"#fb923c",easy:"#4ade80",long:"#38bdf8",pilates:"#c084fc",rest:"#334155",race:"#fbbf24"};
+const TI={quality:"⚡",easy:"🏃",long:"🏊‍♂️🏃",pilates:"🧘",rest:"😴",race:"🏁"};
+const WA={normal:"#4ade80",deload:"#c084fc",taper:"#38bdf8"};
+
+function initWeeks(){return[
+{num:1,label:"Base aérobie",type:"normal",dates:WEEK_DATES[0],sessions:[
+{day:"LUN",date:DD[0][0],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"MAR",date:DD[0][1],activity:"Course — Intervalles",type:"quality",detail:"2'/2' ×6 — Z4 (6:30) ↔ Z2 (8:30)",dur:"35'",dist:"4.5 km",rpe:"6"},
+{day:"MER",date:DD[0][2],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"JEU",date:DD[0][3],activity:"Course — Facile",type:"easy",detail:"Footing continu Z2 (8:30-9:00/km)",dur:"30'",dist:"4.0 km",rpe:"3"},
+{day:"VEN",date:DD[0][4],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"SAM",date:DD[0][5],activity:"Natation + Sortie longue",type:"long",detail:"Natation 1h + Course 50' continu Z2 (6.5 km)",dur:"110'",dist:"6.5 km",rpe:"4"},
+{day:"DIM",date:DD[0][6],activity:"OFF",type:"rest",detail:"Repos complet",dur:"—",dist:"",rpe:""}]},
+{num:2,label:"Développement",type:"normal",dates:WEEK_DATES[1],sessions:[
+{day:"LUN",date:DD[1][0],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"MAR",date:DD[1][1],activity:"Course — Côtes",type:"quality",detail:"6×1' côte effort max + récup descente",dur:"40'",dist:"5.0 km",rpe:"7"},
+{day:"MER",date:DD[1][2],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"JEU",date:DD[1][3],activity:"Course — Facile",type:"easy",detail:"Footing continu Z2 (8:30-9:00/km)",dur:"35'",dist:"4.5 km",rpe:"3"},
+{day:"VEN",date:DD[1][4],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"SAM",date:DD[1][5],activity:"Natation + Sortie longue",type:"long",detail:"Natation 1h + Course 55' continu Z2 (7.5 km)",dur:"115'",dist:"7.5 km",rpe:"4"},
+{day:"DIM",date:DD[1][6],activity:"OFF",type:"rest",detail:"Repos complet",dur:"—",dist:"",rpe:""}]},
+{num:3,label:"Intensification",type:"normal",dates:WEEK_DATES[2],sessions:[
+{day:"LUN",date:DD[2][0],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"MAR",date:DD[2][1],activity:"Course — Tempo",type:"quality",detail:"2×10' tempo Z3 (7:00-7:15) — 3' récup",dur:"45'",dist:"6.0 km",rpe:"6"},
+{day:"MER",date:DD[2][2],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"JEU",date:DD[2][3],activity:"Course — Facile + strides",type:"easy",detail:"Footing Z2 + 5×strides 15\"",dur:"35'",dist:"4.5 km",rpe:"4"},
+{day:"VEN",date:DD[2][4],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"SAM",date:DD[2][5],activity:"Natation + Sortie longue",type:"long",detail:"Natation 1h + Course 70' progressif Z2→Z3 (9.5 km)",dur:"130'",dist:"9.5 km",rpe:"5"},
+{day:"DIM",date:DD[2][6],activity:"OFF",type:"rest",detail:"Repos complet",dur:"—",dist:"",rpe:""}]},
+{num:4,label:"Décharge",type:"deload",dates:WEEK_DATES[3],sessions:[
+{day:"LUN",date:DD[3][0],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"MAR",date:DD[3][1],activity:"Course — Intervalles légers",type:"quality",detail:"3'/3' ×3 Z3 (7:00) ↔ Z2 (8:30)",dur:"30'",dist:"4.0 km",rpe:"5"},
+{day:"MER",date:DD[3][2],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"JEU",date:DD[3][3],activity:"Course — Récup",type:"easy",detail:"Footing très léger Z1 (9:00-9:30/km)",dur:"25'",dist:"3.0 km",rpe:"2"},
+{day:"VEN",date:DD[3][4],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"SAM",date:DD[3][5],activity:"Natation + Sortie longue",type:"long",detail:"Natation 1h + Course 45' facile Z2 (6.0 km)",dur:"105'",dist:"6.0 km",rpe:"4"},
+{day:"DIM",date:DD[3][6],activity:"OFF",type:"rest",detail:"Repos complet",dur:"—",dist:"",rpe:""}]},
+{num:5,label:"Montée en charge",type:"normal",dates:WEEK_DATES[4],sessions:[
+{day:"LUN",date:DD[4][0],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"MAR",date:DD[4][1],activity:"Course — Tempo",type:"quality",detail:"3×8' tempo Z3-Z4 (6:45-7:00) — 2'30 récup",dur:"50'",dist:"6.5 km",rpe:"7"},
+{day:"MER",date:DD[4][2],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"JEU",date:DD[4][3],activity:"Course — Facile",type:"easy",detail:"Footing continu Z2 (8:30-9:00/km)",dur:"40'",dist:"5.0 km",rpe:"3"},
+{day:"VEN",date:DD[4][4],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"SAM",date:DD[4][5],activity:"Natation + Sortie longue",type:"long",detail:"Natation 1h + Course 80' + finish vite Z2→Z3 (11 km)",dur:"140'",dist:"11.0 km",rpe:"5"},
+{day:"DIM",date:DD[4][6],activity:"OFF",type:"rest",detail:"Repos complet",dur:"—",dist:"",rpe:""}]},
+{num:6,label:"Pic d'intensité",type:"normal",dates:WEEK_DATES[5],sessions:[
+{day:"LUN",date:DD[5][0],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"MAR",date:DD[5][1],activity:"Course — Seuil",type:"quality",detail:"4×8' seuil Z4 (6:30-6:45) — 2' récup",dur:"55'",dist:"7.0 km",rpe:"8"},
+{day:"MER",date:DD[5][2],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"JEU",date:DD[5][3],activity:"Course — Facile + strides",type:"easy",detail:"Footing Z2 + 6×strides (8:30-9:00/km)",dur:"40'",dist:"5.0 km",rpe:"3"},
+{day:"VEN",date:DD[5][4],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"SAM",date:DD[5][5],activity:"Natation + Sortie longue",type:"long",detail:"Natation 1h + Course 90' vallonné Z2 (12.5 km)",dur:"150'",dist:"12.5 km",rpe:"5"},
+{day:"DIM",date:DD[5][6],activity:"OFF",type:"rest",detail:"Repos complet",dur:"—",dist:"",rpe:""}]},
+{num:7,label:"Consolidation",type:"normal",dates:WEEK_DATES[6],sessions:[
+{day:"LUN",date:DD[6][0],activity:"Pilates Reformer",type:"pilates",detail:"Réduire à 2×/sem si fatigue",dur:"60'",dist:"",rpe:""},
+{day:"MAR",date:DD[6][1],activity:"Course — Seuil",type:"quality",detail:"3×12' seuil Z3-Z4 (6:30-6:50) — 3' récup",dur:"55'",dist:"7.5 km",rpe:"7"},
+{day:"MER",date:DD[6][2],activity:"Pilates Reformer",type:"pilates",detail:"Optionnel — skipper si jambes lourdes",dur:"60'",dist:"",rpe:""},
+{day:"JEU",date:DD[6][3],activity:"Course — Facile + strides",type:"easy",detail:"Footing Z2 35' + 4×strides",dur:"35'",dist:"4.5 km",rpe:"3"},
+{day:"VEN",date:DD[6][4],activity:"Pilates Reformer",type:"pilates",detail:"Séance standard",dur:"60'",dist:"",rpe:""},
+{day:"SAM",date:DD[6][5],activity:"Natation + Sortie longue",type:"long",detail:"Natation 1h + Course 105' continu Z2 (14 km) — test allure",dur:"165'",dist:"14.0 km",rpe:"5"},
+{day:"DIM",date:DD[6][6],activity:"OFF",type:"rest",detail:"Repos complet",dur:"—",dist:"",rpe:""}]},
+{num:8,label:"Tapering — Course!",type:"taper",dates:WEEK_DATES[7],sessions:[
+{day:"LUN",date:DD[7][0],activity:"Pilates Reformer",type:"pilates",detail:"Séance légère — mobilité uniquement",dur:"45'",dist:"",rpe:""},
+{day:"MAR",date:DD[7][1],activity:"Course — Rappel vitesse",type:"quality",detail:"4×3' allure course Z3-Z4 (6:45-7:00) — 2' récup",dur:"30'",dist:"4.0 km",rpe:"5"},
+{day:"MER",date:DD[7][2],activity:"Pilates Reformer",type:"pilates",detail:"Séance légère — mobilité",dur:"45'",dist:"",rpe:""},
+{day:"JEU",date:DD[7][3],activity:"Course — Récup J-3",type:"easy",detail:"Footing très léger Z1 (9:30+)",dur:"20'",dist:"2.5 km",rpe:"2"},
+{day:"VEN",date:DD[7][4],activity:"Mobilité J-2",type:"pilates",detail:"Mobilité douce ou Pilates léger",dur:"30'",dist:"",rpe:""},
+{day:"SAM",date:DD[7][5],activity:"Activation J-1",type:"easy",detail:"Footing 15' + 3 strides courtes",dur:"20'",dist:"2.0 km",rpe:"2"},
+{day:"DIM",date:DD[7][6],activity:"20KM DE BRUXELLES",type:"race",detail:"Bonne course!",dur:"~100'",dist:"20.0 km",rpe:"9"}]}
+]}
+
+// STATE
+let state = { weeks: initWeeks(), checked: {}, expandedWeek: 1, tab: "plan", editingField: null };
+
+function load() {
+  try {
+    const raw = localStorage.getItem("p20k-standalone-v2");
+    if (raw) { const d = JSON.parse(raw); if(d.weeks) state.weeks = d.weeks; if(d.checked) state.checked = d.checked; }
+  } catch(e) {}
+}
+function save() {
+  try { localStorage.setItem("p20k-standalone-v2", JSON.stringify({ weeks: state.weeks, checked: state.checked })); } catch(e) {}
+}
+
+function pF(d){const n=parseFloat(d);return isNaN(n)?0:n}
+function fmtTime(m){if(m<60)return Math.round(m)+" min";const h=Math.floor(m/60),mn=Math.round(m%60);return mn>0?h+"h"+mn.toString().padStart(2,'0'):h+"h"}
+
+function calcStats(){
+  let ts=0,ds=0,pk=0,dk=0,pr=0,dr=0,pp=0,dp=0,ps=0,dss=0,wk=[];
+  state.weeks.forEach((w,wi)=>{let km=0;w.sessions.forEach((s,si)=>{if(s.type==="rest")return;ts++;
+    const d=pF(s.dist),dur=pF(s.dur),done=state.checked[w.num+"-"+si];
+    if(s.type==="pilates"){pp+=dur;if(done){ds++;dp+=dur}}
+    else if(s.type==="long"){ps+=60;const rd=Math.max(0,dur-60);pr+=rd;pk+=d;if(done){ds++;dss+=60;dr+=rd;dk+=d;km+=d}}
+    else if(["quality","easy","race"].includes(s.type)){pr+=dur;pk+=d;if(done){ds++;dr+=dur;dk+=d;km+=d}}
+    else if(done)ds++});wk.push({num:w.num,label:w.label,km,type:w.type})});
+  return{ts,ds,pk,dk,pr,dr,pp,dp,ps,dss,wk,pct:ts>0?Math.round(ds/ts*100):0};
+}
+
+function getWeekProgress(w){
+  const ckb=w.sessions.filter(s=>s.type!=="rest");
+  const dn=ckb.filter((_,i)=>{const ri=w.sessions.indexOf(ckb[i]);return state.checked[w.num+"-"+ri]}).length;
+  return{done:dn,total:ckb.length,pct:Math.round(dn/ckb.length*100)};
+}
+
+function h(tag,attrs,...children){
+  const el=document.createElement(tag);
+  if(attrs)Object.entries(attrs).forEach(([k,v])=>{
+    if(k==="style"&&typeof v==="object"){Object.assign(el.style,v)}
+    else if(k.startsWith("on")){el.addEventListener(k.slice(2).toLowerCase(),v)}
+    else if(k==="className"){el.className=v}
+    else el.setAttribute(k,v)});
+  children.flat(9).forEach(c=>{if(c==null)return;if(typeof c==="string"||typeof c==="number")el.appendChild(document.createTextNode(c));else el.appendChild(c)});
+  return el;
+}
+
+function editableField(value,onSave,opts={}){
+  const {mono,color,small,multi,placeholder}=opts;
+  const span=h("span",{className:"ef",style:{color:color||"inherit",fontFamily:mono?"'JetBrains Mono',monospace":"inherit",fontSize:small?"11px":undefined},
+    onClick:(e)=>{
+      e.stopPropagation();
+      const tag=multi?"textarea":"input";
+      const inp=document.createElement(tag);
+      inp.className="ef-input";
+      inp.value=value||"";
+      Object.assign(inp.style,{fontSize:small?"11px":"13px",fontFamily:mono?"'JetBrains Mono',monospace":"'Outfit',sans-serif"});
+      if(multi){inp.style.resize="vertical";inp.style.minHeight="44px";inp.style.padding="6px 8px"}
+      span.replaceWith(inp);inp.focus();
+      const done=()=>{const nv=inp.value;onSave(nv);render()};
+      inp.addEventListener("blur",done);
+      if(!multi)inp.addEventListener("keydown",ev=>{if(ev.key==="Enter")done()});
+      inp.addEventListener("click",ev=>ev.stopPropagation());
+    }},value||h("span",{style:{color:"#334155",fontStyle:"italic"}},placeholder||"—"));
+  return span;
+}
+
+function renderHeader(st){
+  return h("div",{className:"hdr"},[
+    h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"10px"}},[
+      h("div",{},[
+        h("div",{className:"mono",style:{fontSize:"9px",letterSpacing:"2px",color:"#334155",textTransform:"uppercase",marginBottom:"2px"}},"6 avril — 31 mai 2026"),
+        h("h1",{style:{fontSize:"20px",fontWeight:"800",letterSpacing:"-0.5px",background:"linear-gradient(135deg,#4ade80,#38bdf8)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}},"20km de Bruxelles")
+      ]),
+      h("button",{style:{background:"rgba(248,113,113,.08)",border:"1px solid rgba(248,113,113,.12)",borderRadius:"8px",color:"#f87171",fontSize:"9px",padding:"4px 10px",cursor:"pointer",fontFamily:"'JetBrains Mono'"},onClick:()=>{if(confirm("Réinitialiser progression et modifications ?")){state.weeks=initWeeks();state.checked={};save();render()}}},"Reset")
+    ]),
+    h("div",{style:{background:"var(--card)",borderRadius:"12px",padding:"11px 14px",border:"1px solid var(--border)",marginBottom:"4px"}},[
+      h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:"5px"}},[
+        h("span",{style:{fontSize:"11px",color:"var(--muted)"}},"Progression"),
+        h("span",{className:"mono",style:{fontSize:"20px",fontWeight:"700",color:st.pct===100?"var(--accent)":"var(--text)"}},st.pct+"%")
+      ]),
+      h("div",{style:{height:"5px",background:"var(--border)",borderRadius:"3px",overflow:"hidden"}},[
+        h("div",{style:{height:"100%",width:st.pct+"%",background:st.pct===100?"var(--accent)":"linear-gradient(90deg,#4ade80,#38bdf8)",borderRadius:"3px",transition:"width .5s ease"}})
+      ]),
+      h("div",{style:{display:"flex",justifyContent:"space-between",marginTop:"4px",fontSize:"9px",color:"var(--dim)",fontFamily:"'JetBrains Mono'"}},[
+        h("span",{},st.ds+"/"+st.ts+" séances"),
+        h("span",{},st.dk.toFixed(1)+" km courus")
+      ])
+    ])
+  ]);
+}
+
+function renderTabs(){
+  return h("div",{className:"tabs"},[
+    ["plan","Programme"],["stats","Statistiques"]
+  ].map(([k,l])=>h("button",{className:state.tab===k?"on":"",onClick:()=>{state.tab=k;render()}},l)));
+}
+
+function renderSession(w,wi,s,si){
+  const col=TC[s.type]||"#334155",icon=TI[s.type]||"",k=w.num+"-"+si,done=state.checked[k],isR=s.type==="rest";
+  const div=h("div",{className:"sess",style:{background:done?col+"06":"transparent",opacity:isR?"0.3":done?"0.6":"1"}},[
+    h("div",{className:"ck"+(done&&!isR?" acp":""),style:{borderColor:done?col:"var(--border)",background:done?col+"15":"transparent",color:col,cursor:isR?"default":"pointer"},
+      onClick:(e)=>{e.stopPropagation();if(!isR){state.checked[k]=!state.checked[k];save();render()}}},done&&!isR?"✓":isR?"—":""),
+    h("div",{style:{flex:"1",minWidth:"0"}},[
+      h("div",{style:{display:"flex",alignItems:"center",gap:"5px",marginBottom:"2px"}},[
+        h("span",{className:"mono",style:{fontSize:"9px",color:"var(--dim)",fontWeight:"600",width:"52px",flexShrink:"0"}},s.day+" "+s.date),
+        h("span",{style:{fontSize:"12px",fontWeight:"600"}},editableField(s.activity,v=>{state.weeks[wi].sessions[si].activity=v;save()},{color:done?"var(--muted)":"var(--text)"}))
+      ]),
+      h("div",{style:{fontSize:"11px",color:"var(--muted)",lineHeight:"1.4",marginBottom:"3px"}},
+        editableField(s.detail,v=>{state.weeks[wi].sessions[si].detail=v;save()},{placeholder:"Détail...",multi:true,small:true})),
+      h("div",{style:{display:"flex",gap:"8px",flexWrap:"wrap",alignItems:"center"}},[
+        s.dist!==undefined?h("span",{style:{fontSize:"10px"}},[
+          h("span",{style:{color:"#262a36",marginRight:"2px"}},"Dist "),
+          editableField(s.dist,v=>{state.weeks[wi].sessions[si].dist=v;save()},{mono:true,small:true,color:col,placeholder:"—"})
+        ]):null,
+        h("span",{style:{fontSize:"10px"}},[
+          h("span",{style:{color:"#262a36",marginRight:"2px"}},"Durée "),
+          editableField(s.dur,v=>{state.weeks[wi].sessions[si].dur=v;save()},{mono:true,small:true,color:"#64748b",placeholder:"—"})
+        ]),
+        s.rpe!==undefined?h("span",{style:{fontSize:"10px"}},[
+          h("span",{style:{color:"#262a36",marginRight:"2px"}},"RPE "),
+          editableField(s.rpe,v=>{state.weeks[wi].sessions[si].rpe=v;save()},{mono:true,small:true,color:parseInt(s.rpe)>=7?"#fb923c":parseInt(s.rpe)>=5?"#facc15":"#4ade80",placeholder:"—"})
+        ]):null
+      ])
+    ]),
+    h("div",{style:{fontSize:"15px",flexShrink:"0",marginTop:"1px"}},icon)
+  ]);
+  return div;
+}
+
+function renderPlan(){
+  const container=h("div",{style:{padding:"0 16px"}});
+  state.weeks.forEach((w,wi)=>{
+    const isE=state.expandedWeek===w.num;const ac=WA[w.type];const wp=getWeekProgress(w);
+    const wDiv=h("div",{className:"wk"+(isE?" exp":""),style:{borderColor:isE?ac+"28":"var(--border)"}});
+
+    const badges=[];
+    if(w.type==="deload")badges.push(h("span",{style:{fontSize:"7px",fontWeight:"700",padding:"1px 5px",borderRadius:"6px",background:"rgba(192,132,252,.1)",color:"#c084fc",letterSpacing:"0.5px"}},"DÉCHARGE"));
+    if(w.type==="taper")badges.push(h("span",{style:{fontSize:"7px",fontWeight:"700",padding:"1px 5px",borderRadius:"6px",background:"rgba(56,189,248,.1)",color:"#38bdf8",letterSpacing:"0.5px"}},"TAPER"));
+
+    const header=h("div",{className:"wk-h",onClick:()=>{state.expandedWeek=isE?null:w.num;render()}},[
+      h("div",{className:"wk-icon mono",style:{background:wp.pct===100?ac+"15":"#111318",border:"2px solid "+(wp.pct===100?ac:"#1e2030"),color:wp.pct===100?ac:"var(--dim)",fontSize:wp.pct===100?"13px":"11px"}},wp.pct===100?"✓":"S"+w.num),
+      h("div",{style:{flex:"1",minWidth:"0"}},[
+        h("div",{style:{display:"flex",alignItems:"center",gap:"5px",marginBottom:"2px",flexWrap:"wrap"}},[
+          h("span",{style:{fontSize:"12px",fontWeight:"700"}},w.label),
+          h("span",{className:"mono",style:{fontSize:"9px",color:"var(--dim)"}},w.dates),
+          ...badges
+        ]),
+        h("div",{style:{display:"flex",alignItems:"center",gap:"5px"}},[
+          h("div",{className:"wk-bar"},[h("div",{className:"wk-fill",style:{width:wp.pct+"%",background:ac}})]),
+          h("span",{className:"mono",style:{fontSize:"9px",color:"var(--dim)"}},wp.done+"/"+wp.total)
+        ])
+      ]),
+      h("div",{style:{color:"#1e2030",fontSize:"13px",transform:isE?"rotate(180deg)":"rotate(0)",transition:"transform .2s"}},"▾")
+    ]);
+    wDiv.appendChild(header);
+
+    if(isE){
+      const body=h("div",{style:{padding:"0 8px 8px"}});
+      w.sessions.forEach((s,si)=>body.appendChild(renderSession(w,wi,s,si)));
+      wDiv.appendChild(body);
+    }
+    container.appendChild(wDiv);
+  });
+
+  container.appendChild(h("div",{className:"tips"},[
+    h("div",{className:"mono",style:{fontSize:"8px",letterSpacing:"1.5px",color:"var(--accent)",marginBottom:"6px",textTransform:"uppercase"}},"Rappels"),
+    h("div",{style:{marginBottom:"3px"}},"→ Tape sur n'importe quel champ pour le modifier"),
+    h("div",{style:{marginBottom:"3px"}},"→ Natation SAM = échauffement avant sortie longue"),
+    h("div",{style:{marginBottom:"3px"}},"→ Sem. 7-8 : réduire Pilates si fatigue"),
+    h("div",{},"→ 10' échauffement + mobilité avant chaque course")
+  ]));
+  return container;
+}
+
+function renderStats(){
+  const st=calcStats();
+  const container=h("div",{style:{padding:"0 16px"}});
+  
+  // Cards
+  const grid=h("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"6px",marginBottom:"10px"}});
+  [{l:"Km courus",d:st.dk.toFixed(1),p:st.pk.toFixed(1),c:"#4ade80"},
+   {l:"Temps course",d:fmtTime(st.dr),p:fmtTime(st.pr),c:"#38bdf8"},
+   {l:"Temps Pilates",d:fmtTime(st.dp),p:fmtTime(st.pp),c:"#c084fc"},
+   {l:"Temps natation",d:fmtTime(st.dss),p:fmtTime(st.ps),c:"#22d3ee"}
+  ].forEach(c=>{
+    grid.appendChild(h("div",{className:"stat-card"},[
+      h("div",{className:"mono",style:{fontSize:"9px",color:"var(--dim)",marginBottom:"5px",letterSpacing:"1px",textTransform:"uppercase"}},c.l),
+      h("div",{className:"mono",style:{fontSize:"20px",fontWeight:"800",color:c.c,lineHeight:"1"}},c.d),
+      h("div",{className:"mono",style:{fontSize:"10px",color:"#1e2030",marginTop:"3px"}},"/ "+c.p+" prévu")
+    ]));
+  });
+  container.appendChild(grid);
+
+  // Weekly chart
+  const mx=Math.max(...st.wk.map(w=>w.km),1);
+  const chart=h("div",{style:{background:"var(--card)",border:"1px solid var(--border)",borderRadius:"14px",padding:"14px 12px",marginBottom:"10px"}},[
+    h("div",{className:"mono",style:{fontSize:"9px",letterSpacing:"1.5px",color:"var(--accent)",textTransform:"uppercase",marginBottom:"12px"}},"Km par semaine (effectués)"),
+    ...st.wk.map(wk=>h("div",{className:"chart-bar"},[
+      h("span",{className:"mono",style:{fontSize:"9px",color:"var(--dim)",width:"18px",textAlign:"right",flexShrink:"0"}},"S"+wk.num),
+      h("div",{style:{flex:"1",height:"16px",background:"#111318",borderRadius:"4px",overflow:"hidden"}},[
+        h("div",{className:"chart-fill",style:{width:(wk.km/mx*100)+"%",background:"linear-gradient(90deg,"+WA[wk.type]+"66,"+WA[wk.type]+")",minWidth:wk.km>0?"2px":"0"}})
+      ]),
+      h("span",{className:"mono",style:{fontSize:"10px",color:"#64748b",width:"44px",textAlign:"right",flexShrink:"0"}},wk.km.toFixed(1))
+    ]))
+  ]);
+  container.appendChild(chart);
+
+  // By type
+  const types=h("div",{style:{background:"var(--card)",border:"1px solid var(--border)",borderRadius:"14px",padding:"14px 12px"}},[
+    h("div",{className:"mono",style:{fontSize:"9px",letterSpacing:"1.5px",color:"var(--blue)",textTransform:"uppercase",marginBottom:"12px"}},"Complétion par type"),
+    ...[{l:"Course qualité",t:"quality",c:"#fb923c"},{l:"Course facile",t:"easy",c:"#4ade80"},{l:"Sortie longue",t:"long",c:"#38bdf8"},{l:"Pilates",t:"pilates",c:"#c084fc"}].map(cat=>{
+      let total=0,done=0;
+      state.weeks.forEach(w=>w.sessions.forEach((s,si)=>{if(s.type===cat.t){total++;if(state.checked[w.num+"-"+si])done++}}));
+      const p=total>0?Math.round(done/total*100):0;
+      return h("div",{className:"cat-row"},[
+        h("span",{style:{fontSize:"10px",color:"#64748b",width:"90px",flexShrink:"0"}},cat.l),
+        h("div",{className:"cat-bar"},[h("div",{className:"cat-fill",style:{width:p+"%",background:cat.c}})]),
+        h("span",{className:"mono",style:{fontSize:"10px",color:"var(--muted)",width:"36px",textAlign:"right",flexShrink:"0"}},done+"/"+total)
+      ]);
+    })
+  ]);
+  container.appendChild(types);
+  return container;
+}
+
+function render(){
+  const app=document.getElementById("app");
+  app.innerHTML="";
+  const st=calcStats();
+  app.appendChild(renderHeader(st));
+  app.appendChild(renderTabs());
+  if(state.tab==="plan") app.appendChild(renderPlan());
+  else app.appendChild(renderStats());
+}
+
+load();
+render();
+</script>
+</body>
+</html>
